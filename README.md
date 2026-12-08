@@ -1,74 +1,31 @@
-# ⚡ TalentVerify - Candidate Verification & Profile Intelligence Platform
+# TalentVerify
 
-An enterprise-grade automated candidate background verification platform engineered with **n8n workflow automation**, **Python microservices**, and a **MySQL relational store**.
+Web application and n8n workflow for parsing uploaded CVs (PDF/DOCX), storing candidate records in MySQL, and verifying details against LinkedIn profiles.
 
----
+## Features
 
-## 📌 Platform Overview
+- **CV Parsing (`backend/cv_parser.py`)**: Extracts candidate name, email, phone, LinkedIn URL (including hyperlinks embedded in PDF annotations), education, experience, and skills from PDF and DOCX files.
+- **Database Storage (`database/db_connection.py`)**: Stores candidate details and match results in MySQL (`candidates` table), with automatic SQLite fallback if MySQL is unavailable.
+- **LinkedIn Verification (`backend/linkedin_service.py`, `backend/matcher.py`)**: Fetches public LinkedIn profile metadata and scores alignment across name, experience, education, and skills to assign `'Matched with LinkedIn profile'` or `'LinkedIn profile doesn\'t match'`.
+- **n8n Integration (`n8n_cv_matcher_workflow.json`)**: 7-node workflow connecting a webhook trigger, FastAPI endpoints, MySQL inserts/updates, cross-checking logic, and webhook response.
+- **Web UI (`frontend/`)**: Drag-and-drop upload form, step status display, verification summary, and searchable candidate table.
 
-**TalentVerify** streamlines recruitment and candidate background vetting by automating the ingestion of resumes, extracting verified credential entities, validating candidate details against live LinkedIn profiles, and recording an immutable audit trail in a relational database.
+## Workflow Flow
 
-### Core Capabilities:
-- **Intelligent Ingestion:** Supports PDF and DOCX resume parsing with heuristic entity extraction (Name, Contact Details, LinkedIn URL, Academic History, Professional Experience, and Technical Skills).
-- **Relational Persistence:** Automatically records candidate profiles in MySQL with status tracking (`Pending` ➔ `Matched with LinkedIn profile` / `LinkedIn profile doesn't match`).
-- **Profile Cross-Referencing:** Scrapes and parses public LinkedIn profile attributes and evaluates background credentials using multi-factor token alignment and fuzzy scoring.
-- **Workflow Orchestration:** Powered by a unified n8n automation workflow connecting webhooks, parsing microservices, database transactions, and client responses.
-- **Modern Executive Dashboard:** Clean, responsive web interface for resume ingestion, live pipeline progress tracking, and database repository browsing.
+1. User uploads a PDF or DOCX resume from the web portal (or triggers the n8n webhook).
+2. `cv_parser.py` extracts candidate entities from text and PDF annotations.
+3. The record is inserted into MySQL (`candidates` table) with `match_status = 'Pending'`.
+4. `linkedin_service.py` retrieves public profile metadata for the extracted LinkedIn URL.
+5. `matcher.py` computes a 100-point verification score:
+   - Name similarity: 45 pts (`SequenceMatcher`, minimum 70% required)
+   - Experience overlap: 25 pts
+   - Education overlap: 15 pts
+   - Skills overlap: 15 pts
+6. If the name matches and score >= 60, `match_status` is updated to `'Matched with LinkedIn profile'`; otherwise `'LinkedIn profile doesn\'t match'`.
 
----
+## Database Schema
 
-## 🏗️ Architecture & Data Flow
-
-```text
-       ┌─────────────────────────────────────────────────────────────┐
-       │             Candidate Verification Portal                   │
-       │             (HTML5 / Modern CSS3 / Vanilla JS)              │
-       └──────────────────────────────┬──────────────────────────────┘
-                                      │  Uploads Resume (PDF / DOCX)
-                                      ▼
-       ┌─────────────────────────────────────────────────────────────┐
-       │         n8n Orchestration Engine / Python REST API          │
-       │         POST /api/upload-cv                                 │
-       └──────────────────────────────┬──────────────────────────────┘
-                                      │
-             ┌────────────────────────┼────────────────────────┐
-             ▼                        ▼                        ▼
-     [1. Entity Extractor]   [2. Database Ledger]    [3. LinkedIn Enricher]
-    Extracts Name, Email,    Inserts record into     Retrieves public profile,
-    Phone, LinkedIn URL,     `candidates` table with headline, experience,
-    Education & Skills.      status = 'Pending'.     education & skills.
-             │                        │                        │
-             └────────────────────────┴────────┬───────────────┘
-                                               │
-                                               ▼
-                             ┌──────────────────────────────────┐
-                             │    4. Cross-Verification Engine  │
-                             │    - Name similarity matching    │
-                             │    - Professional history check  │
-                             │    - Academic institution match  │
-                             │    - Technical competency match  │
-                             └─────────────────┬────────────────┘
-                                               │
-                      ┌────────────────────────┴────────────────────────┐
-                      ▼                                                 ▼
-             If Score ≥ 60%                                    If Score < 60%
-     UPDATE candidates SET match_status =              UPDATE candidates SET match_status =
-     'Matched with LinkedIn profile'                   "LinkedIn profile doesn't match"
-                      │                                                 │
-                      └────────────────────────┬────────────────────────┘
-                                               ▼
-                             ┌──────────────────────────────────┐
-                             │  Audit Ledger Updated & Response │
-                             │  Returned to Dashboard           │
-                             └──────────────────────────────────┘
-```
-
----
-
-## 🗄️ Relational Database Architecture
-
-**Database:** `cv_verifier_db`  
-**Table:** `candidates`
+Database: `cv_verifier_db`, Table: `candidates` (see [`database/schema.sql`](database/schema.sql)):
 
 ```sql
 CREATE TABLE IF NOT EXISTS candidates (
@@ -91,67 +48,48 @@ CREATE TABLE IF NOT EXISTS candidates (
 );
 ```
 
-### Verification Status Indicators:
-- **`Matched with LinkedIn profile`**: Background entities and credentials align with candidate profile.
-- **`LinkedIn profile doesn't match`**: Discrepancies detected or no LinkedIn profile found.
-- **`Pending`**: Ingestion underway prior to verification engine evaluation.
+## Tech Stack
 
----
+- **Backend**: Python, FastAPI, Uvicorn, pypdf, python-docx, BeautifulSoup4
+- **Database**: MySQL (PyMySQL), SQLite fallback
+- **Automation**: n8n
+- **Frontend**: HTML, CSS, Vanilla JavaScript
+- **Deployment**: Docker, Docker Compose, Render
 
-## ⚙️ Technology Stack
+## Local Setup
 
-| Layer | Component | Functionality |
-| :--- | :--- | :--- |
-| **Workflow Engine** | **n8n** | End-to-end orchestration workflow connecting webhooks, data transformers, database nodes, and scrapers. |
-| **Backend Microservices** | **Python (FastAPI + PyMySQL)** | Document ingestion, heuristic entity parsing, fuzzy matching algorithms, and database management. |
-| **Database** | **MySQL (MariaDB)** | ACID-compliant relational data store for candidate records, audit trails, and status logs. |
-| **Frontend Portal** | **HTML5 + Modern CSS3 + Vanilla JS** | Modern user interface with resume dropzone, real-time pipeline tracker, and live repository table. |
+1. Install dependencies:
+   ```powershell
+   pip install -r requirements.txt
+   ```
 
----
+2. Configure environment variables if needed (copy `.env.example` to `.env`):
+   - `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_DATABASE`
 
-## 🚀 Running the Project Locally
+3. Start MySQL (port `3306`) and initialize the table:
+   ```powershell
+   python database/db_connection.py
+   ```
 
-### 1. Start MySQL Database
-Ensure MySQL service is active (via XAMPP or native service on port `3306`):
-```powershell
-C:\xampp\mysql\bin\mysqld.exe --defaults-file=C:\xampp\mysql\bin\my.ini --standalone
-```
+4. Run the FastAPI server:
+   ```powershell
+   python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload
+   ```
 
-### 2. Initialize Database & Tables
-```powershell
-python database/db_connection.py
-```
+5. Open `http://127.0.0.1:8000/` in your browser.
 
-### 3. Launch Backend & Web Portal
-```powershell
-python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload
-```
+## Tests & Utilities
 
-Open your browser at:
-👉 **[http://127.0.0.1:8000/](http://127.0.0.1:8000/)**
+- Run integration tests:
+  ```powershell
+  python backend/test_cv_matcher.py
+  ```
+- Print database records:
+  ```powershell
+  python database/show_candidates.py
+  ```
 
-### 4. Run System Validation Pipeline
-```powershell
-python backend/test_cv_matcher.py
-```
+## n8n Workflow
 
-### 5. Inspect Stored Database Records
-```powershell
-python database/show_candidates.py
-```
-
----
-
-## 🔄 n8n Workflow Specification
-
-The production workflow file is exported at:
-📁 **`n8n_cv_matcher_workflow.json`**
-
-### Pipeline Nodes:
-1. **CV Upload Webhook**: Accepts multipart/form-data resume submissions.
-2. **Extract CV Information**: Invokes parsing microservice to extract structured entities.
-3. **Save Candidate to MySQL (Pending)**: Inserts initial candidate profile into database.
-4. **Scrape LinkedIn Profile**: Retrieves candidate LinkedIn profile record.
-5. **Cross Check CV vs LinkedIn**: Executes JavaScript verification logic assessing name, experience, education, and skills.
-6. **Update MySQL Match Status**: Updates record status to `Matched with LinkedIn profile` or `"LinkedIn profile doesn't match"`.
-7. **Respond to Webhook**: Emits structured response to client.
+Import [`n8n_cv_matcher_workflow.json`](n8n_cv_matcher_workflow.json) into n8n to view or run the 7-node pipeline:
+`CV Upload Webhook` -> `Extract CV Information` -> `Save Candidate to MySQL (Pending)` -> `Scrape LinkedIn Profile` -> `Cross Check CV vs LinkedIn` -> `Update MySQL Match Status` -> `Respond to Webhook`.

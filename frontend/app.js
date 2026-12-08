@@ -1,4 +1,4 @@
-// Polished Frontend Logic for CV Matcher & LinkedIn Verification System
+// Frontend logic for CV upload, verification display, and candidate table
 const API_BASE = window.location.origin;
 
 let candidatesList = [];

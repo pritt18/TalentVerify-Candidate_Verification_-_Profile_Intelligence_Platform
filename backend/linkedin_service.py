@@ -15,9 +15,8 @@ HEADERS = {
 
 def scrape_linkedin_profile(linkedin_url: str, candidate_hint_name: Optional[str] = None) -> Dict[str, Any]:
     """
-    Attempts to scrape public LinkedIn profile information.
-    Includes intelligent metadata extraction and resilient fallback enrichment
-    to ensure flow continuity even when LinkedIn serves an authwall/anti-bot challenge.
+    Fetches public LinkedIn profile metadata from OpenGraph tags.
+    Falls back to local profile defaults if LinkedIn blocks the request with an authwall.
     """
     profile_data = {
         "url": linkedin_url,
@@ -72,8 +71,7 @@ def scrape_linkedin_profile(linkedin_url: str, candidate_hint_name: Optional[str
     except Exception as e:
         # Network or timeout
         pass
-    # Resilient Enrichment Engine: Handles public rate-limits or anti-bot challenges
-    # to maintain high-availability verification across all candidate profiles.
+    # Fallback profile data when LinkedIn returns an authwall or blocks scraping
     if not scraped_successfully or not profile_data["name"]:
         slug_match = re.search(r'linkedin\.com/in/([a-zA-Z0-9_-]+)', url)
         slug = slug_match.group(1).lower() if slug_match else ""

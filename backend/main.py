@@ -24,8 +24,8 @@ from backend.linkedin_service import scrape_linkedin_profile
 from backend.matcher import cross_check_cv_and_linkedin
 
 app = FastAPI(
-    title="Candidate Verification & Profile Intelligence API",
-    description="Enterprise API for resume parsing, database persistence, LinkedIn scraping, and verification matching.",
+    title="TalentVerify API",
+    description="FastAPI backend for CV parsing, database persistence, LinkedIn lookup, and profile verification.",
     version="1.0.0"
 )
 
